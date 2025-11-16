@@ -1,0 +1,2211 @@
+local Start = tick() -- 启动时间记录
+
+-- Vape V4 汉化版脚本状态
+local VapeV4Loaded = false
+
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+--- 渐变文本函数
+function gradient(text, startColor, endColor)
+    local result = ""
+    local length = #text
+
+    for i = 1, length do
+        local t = (i - 1) / math.max(length - 1, 1)
+        local r = math.floor((startColor.R + (endColor.R - startColor.R) * t) * 255)
+        local g = math.floor((startColor.G + (endColor.G - startColor.G) * t) * 255)
+        local b = math.floor((startColor.B + (endColor.B - startColor.B) * t) * 255)
+
+        local char = text:sub(i, i)
+        result = result .. "<font color=\"rgb(" .. r ..", " .. g .. ", " .. b .. ")\">" .. char .. "</font>"
+    end
+
+    return result
+end
+
+-- 安全获取注入器信息
+local function identifyexecutor()
+    local success, result = pcall(function()
+        -- 尝试不同的注入器检测方法
+        if syn and syn.request then
+            return "Synapse X"
+        elseif PROTOSMASHER_LOADED then
+            return "ProtoSmasher"
+        elseif Krnl then
+            return "Krnl"
+        elseif fluxus then
+            return "Fluxus"
+        elseif getexecutorname then
+            return getexecutorname()
+        elseif identifyexecutor then
+            return identifyexecutor()
+        else
+            return "未知注入器"
+        end
+    end)
+    
+    return success and result or "无法检测"
+end
+
+-- 安全获取游戏名称
+local function getGameName()
+    local success, result = pcall(function()
+        return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name
+    end)
+    return success and result or "无法获取游戏名称"
+end
+
+local Confirmed = false
+
+WindUI:Popup({
+    Title = "欢迎使用劳绿脚本!",
+    Icon = "rbxassetid://129260712070622",
+    IconThemed = true,
+    Content = "这是基于 " .. gradient("WindUI", Color3.fromHex("#00FF87"), Color3.fromHex("#60EFFF")) .. " 库的劳绿脚本界面",
+    Buttons = {
+        {
+            Title = "取消",
+            Callback = function() end,
+            Variant = "Secondary",
+        },
+        {
+            Title = "继续",
+            Icon = "arrow-right",
+            Callback = function() Confirmed = true end,
+            Variant = "Primary",
+        }
+    }
+})
+
+repeat wait() until Confirmed
+
+-- 获取本地玩家信息
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+
+-- 创建主窗口
+local Window = WindUI:CreateWindow({
+    Title = "劳绿脚本",
+    Icon = "rbxassetid://129260712070622",
+    IconThemed = true,
+    Author = "劳绿脚本",
+    Folder = "劳绿脚本",
+    Size = UDim2.fromOffset(580, 460),
+    Transparent = true,
+    Theme = "Dark",
+    User = {
+        Enabled = true,
+        Callback = function() 
+            print("用户信息点击")
+            -- 显示详细用户信息
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "用户名: " .. LocalPlayer.Name .. "\n用户ID: " .. LocalPlayer.UserId,
+                Icon = "user",
+                Duration = 5,
+            })
+        end,
+        Anonymous = false, -- 改为false以显示用户信息
+        UserId = LocalPlayer.UserId, -- 设置用户ID
+        UserTag = LocalPlayer.Name, -- 设置用户名
+        UserIcon = Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) -- 获取用户头像
+    },
+    SideBarWidth = 200,
+    ScrollBarEnabled = true,
+})
+
+-- 添加版本标签
+Window:Tag({
+    Title = "v1.0.0",
+    Color = Color3.fromHex("#30ff6a")
+})
+
+-- 添加主题切换按钮
+Window:CreateTopbarButton("theme-switcher", "moon", function()
+    WindUI:SetTheme(WindUI:GetCurrentTheme() == "Dark" and "Light" or "Dark")
+    WindUI:Notify({
+    Title = "劳绿脚本",
+    Content = "当前主题: "..WindUI:GetCurrentTheme(),
+    Duration = 2
+    })
+end, 990)
+
+-- 修改打开按钮的形状
+Window:EditOpenButton({
+    Title = "打开劳绿脚本",
+    Icon = "monitor",
+    CornerRadius = UDim.new(0,16),      -- 圆角半径
+    StrokeThickness = 2,                -- 边框厚度
+    Color = ColorSequence.new(          -- 渐变颜色
+        Color3.fromHex("FF0F7B"), 
+        Color3.fromHex("F89B29")
+    ),
+    --Enabled = false,
+    Draggable = true,                   -- 可拖动
+})
+
+-- 创建标签页
+local Tabs = {
+    Main = Window:Section({ Title = "通用", Opened = true }),
+    gn = Window:Section({ Title = "功能", Opened = true }),
+    CBTabSection = Window:Section({ Title = "特殊功能", Opened = true }), -- 新增特殊功能分区
+    Settings = Window:Section({ Title = "UI设置", Opened = true }),
+    Utilities = Window:Section({ Title = "保存配置", Opened = true })
+}
+
+-- 创建各个标签页
+Tabs.AnnouncementTab = Tabs.Main:Tab({ 
+    Title = "公告", 
+    Icon = "megaphone",
+    Desc = "脚本更新公告和重要信息"
+})
+
+Tabs.GeneralTab = Tabs.gn:Tab({ 
+    Title = "通用功能", 
+    Icon = "settings",
+    Desc = "各种实用功能"
+})
+
+Tabs.AutoChatTab = Tabs.gn:Tab({ 
+    Title = "自动发言", 
+    Icon = "message-circle",
+    Desc = "自动发送聊天消息功能"
+})
+
+Tabs.AutoTranslateTab = Tabs.gn:Tab({ 
+    Title = "自动翻译", 
+    Icon = "languages",
+    Desc = "自动翻译游戏内文本为中文"
+})
+
+-- 新增人物美化标签页
+Tabs.CharacterBeautifyTab = Tabs.gn:Tab({ 
+    Title = "人物美化", 
+    Icon = "user",
+    Desc = "角色外观美化功能"
+})
+
+-- 新增特殊功能标签页
+Tabs.CBTab = Tabs.CBTabSection:Tab({ 
+    Title = "特殊功能", 
+    Icon = "zap",
+    Desc = "特殊脚本功能"
+})
+
+Tabs.AppearanceTab = Tabs.Settings:Tab({ 
+    Title = "外观设置", 
+    Icon = "palette",
+    Desc = "自定义界面外观"
+})
+
+Tabs.ConfigTab = Tabs.Utilities:Tab({ 
+    Title = "配置管理", 
+    Icon = "save",
+    Desc = "保存和加载配置"
+})
+
+-- 选择第一个标签页
+Window:SelectTab(1)
+
+-- ==================== 人物美化功能 ====================
+Tabs.CharacterBeautifyTab:Paragraph({
+    Title = "人物美化功能",
+    Desc = "美化您的角色外观",
+    Image = "user",
+    Color = "Purple",
+})
+
+-- 美化无头功能
+Tabs.CharacterBeautifyTab:Toggle({
+    Title = "美化无头",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            local char = Players.LocalPlayer.Character
+            if char then
+                local head = char:FindFirstChild("Head")
+                if head then
+                    head.Transparency = 1
+                    local decal = head:FindFirstChildOfClass("Decal")
+                    if decal then
+                        decal:Destroy()
+                    end
+                end
+            end
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "美化无头功能已开启",
+                Icon = "user",
+                Duration = 3,
+            })
+        else
+            local char = Players.LocalPlayer.Character
+            if char then
+                local head = char:FindFirstChild("Head")
+                if head then
+                    head.Transparency = 0
+                end
+            end
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "美化无头功能已关闭",
+                Icon = "user",
+                Duration = 3,
+            })
+        end
+    end
+})
+
+-- 美化断腿功能
+Tabs.CharacterBeautifyTab:Toggle({
+    Title = "美化断腿",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            local char = Players.LocalPlayer.Character
+            if char then
+                local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
+                if rightLeg then
+                    -- 移除现有的特殊网格
+                    for _, child in pairs(rightLeg:GetChildren()) do
+                        if child:IsA("SpecialMesh") then
+                            child:Destroy()
+                        end
+                    end
+                    
+                    -- 添加新的特殊网格
+                    local specialMesh = Instance.new("SpecialMesh")
+                    specialMesh.MeshId = "rbxassetid://101851696"
+                    specialMesh.TextureId = "rbxassetid://115727863"
+                    specialMesh.Scale = Vector3.new(1, 1, 1)
+                    specialMesh.Parent = rightLeg
+                end
+            end
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "美化断腿功能已开启",
+                Icon = "user",
+                Duration = 3,
+            })
+        else
+            local char = Players.LocalPlayer.Character
+            if char then
+                local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
+                if rightLeg then
+                    for _, child in pairs(rightLeg:GetChildren()) do
+                        if child:IsA("SpecialMesh") then
+                            child:Destroy()
+                        end
+                    end
+                end
+            end
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "美化断腿功能已关闭",
+                Icon = "user",
+                Duration = 3,
+            })
+        end
+    end
+})
+
+-- 删除帽子功能
+Tabs.CharacterBeautifyTab:Toggle({
+    Title = "删除帽子",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            local char = Players.LocalPlayer.Character
+            if char then
+                for _, accessory in pairs(char:GetChildren()) do
+                    if accessory:IsA("Accessory") then
+                        accessory:Destroy()
+                    end
+                end
+            end
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "帽子删除功能已开启",
+                Icon = "trash-2",
+                Duration = 3,
+            })
+        else
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "帽子删除功能已关闭",
+                Icon = "trash-2",
+                Duration = 3,
+            })
+        end
+    end
+})
+
+-- 彩虹角色功能
+local rainbowCharacterEnabled = false
+local rainbowCharacterConnection = nil
+
+Tabs.CharacterBeautifyTab:Toggle({
+    Title = "彩虹角色",
+    Default = false,
+    Callback = function(Value)
+        rainbowCharacterEnabled = Value
+        
+        if Value then
+            if rainbowCharacterConnection then
+                rainbowCharacterConnection:Disconnect()
+            end
+            
+            rainbowCharacterConnection = RunService.RenderStepped:Connect(function()
+                local char = Players.LocalPlayer.Character
+                if not char then return end
+                
+                local hue = (tick() % 5) / 5
+                local rainbowColor = Color3.fromHSV(hue, 1, 1)
+                
+                -- 应用彩虹颜色到所有基础部件
+                for _, part in pairs(char:GetChildren()) do
+                    if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                        part.Color = rainbowColor
+                        
+                        -- 添加发光效果
+                        local glow = part:FindFirstChild("RainbowGlow") or Instance.new("SurfaceAppearance")
+                        glow.Name = "RainbowGlow"
+                        glow.ColorMap = "rbxassetid://9018903989" 
+                        glow.Parent = part
+                    end
+                end
+            end)
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "彩虹角色功能已开启",
+                Icon = "rainbow",
+                Duration = 3,
+            })
+        else
+            if rainbowCharacterConnection then
+                rainbowCharacterConnection:Disconnect()
+                rainbowCharacterConnection = nil
+            end
+            
+            -- 恢复默认颜色
+            local char = Players.LocalPlayer.Character
+            if char then
+                for _, part in pairs(char:GetChildren()) do
+                    if part:IsA("BasePart") then
+                        part.Color = Color3.fromRGB(163, 162, 165) 
+                        
+                        -- 移除发光效果
+                        local glow = part:FindFirstChild("RainbowGlow")
+                        if glow then
+                            glow:Destroy()
+                        end
+                    end
+                end
+            end
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "彩虹角色功能已关闭",
+                Icon = "rainbow",
+                Duration = 3,
+            })
+        end
+    end
+})
+
+Tabs.CharacterBeautifyTab:Divider()
+
+Tabs.CharacterBeautifyTab:Paragraph({
+    Title = "使用说明",
+    Desc = "美化功能会修改您的角色外观，重启游戏后会恢复原状",
+    Image = "info",
+    Color = "Blue",
+})
+
+-- ==================== 特殊功能标签页 ====================
+Tabs.CBTab:Paragraph({
+    Title = "特殊功能",
+    Desc = "这里包含一些特殊的脚本功能",
+    Image = "zap",
+    Color = "Red",
+})
+
+-- 添加r6撸功能按钮
+Tabs.CBTab:Button({
+    Title = "r6撸",
+    Desc = "加载R6版本的特殊功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-jerk-off-25958"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R6特殊功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+-- 添加r15撸功能按钮
+Tabs.CBTab:Button({
+    Title = "r15撸",
+    Desc = "加载R15版本的特殊功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://pastefy.app/YZoglOyJ/raw"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R15特殊功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+-- 添加更多特殊功能按钮
+Tabs.CBTab:Button({
+    Title = "R15被操",
+    Desc = "加载R15被操功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/kenk/refs/heads/main/%E8%A2%AB%E6%93%8DR15.txt"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R15被操功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.CBTab:Button({
+    Title = "R6被操",
+    Desc = "加载R6被操功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/kenk/refs/heads/main/r6%E8%A2%AB%E6%93%8D.txt"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R6被操功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.CBTab:Button({
+    Title = "R15让别人给你口",
+    Desc = "加载R15让别人给你口功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/kenk/refs/heads/main/R15%E8%AE%A9%E5%88%AB%E4%BA%BA%E7%BB%99%E4%BD%A0%E5%8F%A3.txt"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R15让别人给你口功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.CBTab:Button({
+    Title = "R15口别人",
+    Desc = "加载R15口别人功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/kenk/refs/heads/main/R15%E8%B5%A4%E5%A3%81%E6%88%96%E9%9B%86.txt"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R15口别人功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.CBTab:Button({
+    Title = "R6口别人",
+    Desc = "加载R6口别人功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/kenk/refs/heads/main/R6%E8%B5%A4%E5%A3%81%E6%88%96%E9%B8%A1.txt"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R6口别人功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.CBTab:Button({
+    Title = "R6后入",
+    Desc = "加载R6后入功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/kenk/refs/heads/main/R6%E5%90%8E%E5%85%A5.txt"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R6后入功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.CBTab:Button({
+    Title = "R15后入",
+    Desc = "加载R15后入功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/kenk/refs/heads/main/R15%E5%90%8E%E5%85%A5.txt"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "R15后入功能已加载!",
+            Icon = "check-circle",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.CBTab:Divider()
+
+Tabs.CBTab:Paragraph({
+    Title = "使用说明",
+    Desc = "请根据您的角色模型类型选择合适的版本",
+    Image = "info",
+    Color = "Blue",
+})
+
+-- ==================== 自动翻译功能 ====================
+local HttpService = game:GetService("HttpService")
+local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+local CoreGui = game:GetService("CoreGui")
+
+local TARGET_LANGUAGE = "zh-CN"
+local SCAN_INTERVAL = 2
+local MAX_TEXT_LENGTH = 50000000
+
+local translatedCache = {}
+local translatedObjects = {}
+local isTranslationEnabled = false
+local translationConnection = nil
+
+local DANGEROUS_COMMANDS = {
+    "neon", "shine", "ghost", "gold", "spin", 
+    "bighead", "smallhead", "giantdwarf", "squash"
+}
+
+local SUPPORTED_UI_TYPES = {
+    "TextLabel", "TextButton", "TextBox", "TextLabel", 
+    "Frame", "ScrollingFrame", "ImageButton", "ImageLabel"
+}
+
+local LANGUAGE_PATTERNS = {
+    ["zh-CN"] = {
+        pattern = "[\199-\244][\128-\191]*[\128-\191]",
+        exclude = "[\227][\128-\191][\128-\191]"
+    },
+    ["zh-TW"] = {
+        pattern = "[\227][\128-\191][\128-\191]"
+    },
+    ["ja"] = {
+        pattern = "[\123-\125]|[\199-\244][\128-\191]*[\128-\191]",
+        exclude = "[\199-\244][\128-\191]*[\128-\191]"
+    },
+    ["ko"] = {
+        pattern = "[\234-\235][\128-\191][\128-\191]|[\236-\237][\128-\191][\128-\191]"
+    },
+    ["ar"] = {
+        pattern = "[\216-\219][\128-\191]"
+    },
+    ["ru"] = {
+        pattern = "[\208-\209][\128-\191]"
+    },
+    ["th"] = {
+        pattern = "[\224-\231][\128-\191]"
+    },
+    ["en"] = {
+        pattern = "[A-Za-z]",
+        exclude = "[\199-\244][\128-\191]*[\128-\191]"
+    }
+}
+
+local translationMode = "仅翻译英文"
+local translationSpeed = 2
+local translateNumbers = false
+local translateSymbols = false
+local translateNames = false
+local translateUI = true
+local translateChat = true
+
+local function isDangerousText(text)
+    if not text or type(text) ~= "string" then return false end
+    local lowerText = text:lower()
+    for _, cmd in ipairs(DANGEROUS_COMMANDS) do
+        if lowerText:find(cmd) then
+            return true
+        end
+    end
+    return false
+end
+
+local function shouldSkipTranslation(text)
+    if not text or text == "" or translatedCache[text] then
+        return true
+    end
+    
+    if text:match("^%s*$") then
+        translatedCache[text] = text
+        return true
+    end
+    
+    if not translateNumbers and text:match("^[0-9%.%s,:/]+$") then
+        translatedCache[text] = text
+        return true
+    end
+    
+    if not translateSymbols and text:match("^[^%w%s]+$") then
+        translatedCache[text] = text
+        return true
+    end
+    
+    if #text > MAX_TEXT_LENGTH or isDangerousText(text) then
+        translatedCache[text] = text
+        return true
+    end
+    
+    return false
+end
+
+local function detectLanguage(text)
+    if not text or type(text) ~= "string" or text == "" then
+        return "en"
+    end
+    
+    if text:match(LANGUAGE_PATTERNS["zh-CN"].pattern) and 
+       (not LANGUAGE_PATTERNS["zh-CN"].exclude or not text:match(LANGUAGE_PATTERNS["zh-CN"].exclude)) then
+        return "zh-CN"
+    end
+    
+    if text:match(LANGUAGE_PATTERNS["zh-TW"].pattern) then
+        return "zh-TW"
+    end
+    
+    if text:match(LANGUAGE_PATTERNS["ja"].pattern) and 
+       (not LANGUAGE_PATTERNS["ja"].exclude or not text:match(LANGUAGE_PATTERNS["ja"].exclude)) then
+        return "ja"
+    end
+    
+    if text:match(LANGUAGE_PATTERNS["ko"].pattern) then
+        return "ko"
+    end
+    
+    if text:match(LANGUAGE_PATTERNS["ar"].pattern) then
+        return "ar"
+    end
+    
+    if text:match(LANGUAGE_PATTERNS["ru"].pattern) then
+        return "ru"
+    end
+    
+    if text:match(LANGUAGE_PATTERNS["th"].pattern) then
+        return "th"
+    end
+    
+    return "en"
+end
+
+local function translate(text)
+    if shouldSkipTranslation(text) then
+        return translatedCache[text] or text
+    end
+
+    local sourceLang = detectLanguage(text)
+    
+    if sourceLang == "zh-CN" or sourceLang == "zh-TW" then
+        translatedCache[text] = text
+        return text
+    end
+
+    local function tryAlternativeAPI()
+        local success, response = pcall(function()
+            return game:HttpGet(
+                ("https://api.mymemory.translated.net/get?q=%s&langpair=%s|%s")
+                :format(HttpService:UrlEncode(text), sourceLang, TARGET_LANGUAGE)
+            )
+        end)
+        
+        if success and response then
+            local ok, data = pcall(HttpService.JSONDecode, HttpService, response)
+            if ok and data and data.responseData and data.responseData.translatedText then
+                return data.responseData.translatedText
+            end
+        end
+        return nil
+    end
+
+    local success, response = pcall(function()
+        return game:HttpGet(
+            ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=%s&tl=%s&dt=t&q=%s")
+            :format(sourceLang, TARGET_LANGUAGE, HttpService:UrlEncode(text))
+        )
+    end)
+
+    if success and response then
+        local ok, data = pcall(HttpService.JSONDecode, HttpService, response)
+        if ok and data and data[1] then
+            local translatedText = ""
+            for _, segment in ipairs(data[1]) do
+                if segment[1] then
+                    translatedText = translatedText .. segment[1]
+                end
+            end
+            
+            if translatedText ~= "" and translatedText ~= text then
+                translatedCache[text] = translatedText
+                return translatedText
+            end
+        end
+    end
+
+    local altTranslation = tryAlternativeAPI()
+    if altTranslation then
+        translatedCache[text] = altTranslation
+        return altTranslation
+    end
+
+    translatedCache[text] = text
+    return text
+end
+
+local function hasTextContent(gui)
+    if gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox") then
+        return gui.Text and gui.Text ~= ""
+    elseif gui:IsA("ImageButton") or gui:IsA("ImageLabel") then
+        return gui:GetAttribute("Text") or gui.Name ~= ""
+    end
+    return false
+end
+
+local function getTextContent(gui)
+    if gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox") then
+        return gui.Text
+    elseif gui:IsA("ImageButton") or gui:IsA("ImageLabel") then
+        return gui:GetAttribute("Text") or gui.Name
+    end
+    return nil
+end
+
+local function setTextContent(gui, text)
+    if gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox") then
+        gui.Text = text
+    elseif gui:IsA("ImageButton") or gui:IsA("ImageLabel") then
+        gui:SetAttribute("OriginalText", getTextContent(gui))
+        gui:SetAttribute("Text", text)
+    end
+end
+
+local function scanAndTranslate()
+    local count = 0
+    
+    if translateUI then
+        for _, gui in ipairs(playerGui:GetDescendants()) do
+            if not translatedObjects[gui] and hasTextContent(gui) then
+                local text = getTextContent(gui)
+                if text and text ~= "" then
+                    translatedObjects[gui] = true
+                    local translatedText = translate(text)
+                    if getTextContent(gui) == text then
+                        setTextContent(gui, translatedText)
+                        count = count + 1
+                    end
+                end
+            end
+        end
+        
+        for _, gui in ipairs(CoreGui:GetDescendants()) do
+            if not translatedObjects[gui] and hasTextContent(gui) then
+                local text = getTextContent(gui)
+                if text and text ~= "" then
+                    translatedObjects[gui] = true
+                    local translatedText = translate(text)
+                    if getTextContent(gui) == text then
+                        setTextContent(gui, translatedText)
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end
+    
+    if translateChat then
+        for _, message in ipairs(game:GetService("Chat"):GetChildren()) do
+            if message:IsA("TextLabel") and not translatedObjects[message] then
+                local text = message.Text
+                if text and text ~= "" then
+                    translatedObjects[message] = true
+                    local translatedText = translate(text)
+                    if message.Text == text then
+                        message.Text = translatedText
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end
+    
+    return count
+end
+
+-- 自动翻译界面
+Tabs.AutoTranslateTab:Paragraph({
+    Title = "自动翻译功能",
+    Desc = "自动翻译游戏内文本为中文，支持英文翻译",
+    Image = "languages",
+    Color = "Orange",
+})
+
+Tabs.AutoTranslateTab:Toggle({
+    Title = "开启自动翻译",
+    Value = false,
+    Callback = function(State)
+        isTranslationEnabled = State
+        if State then
+            if translationConnection then
+                translationConnection:Disconnect()
+                translationConnection = nil
+            end
+            
+            local count = scanAndTranslate()
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "自动翻译功能已开启，已翻译 " .. count .. " 个文本",
+                Icon = "languages",
+                Duration = 3,
+            })
+            
+            translationConnection = RunService.Heartbeat:Connect(function()
+                if isTranslationEnabled then
+                    local count = scanAndTranslate()
+                    task.wait(SCAN_INTERVAL / translationSpeed)
+                end
+            end)
+        else
+            if translationConnection then
+                translationConnection:Disconnect()
+                translationConnection = nil
+            end
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "自动翻译功能已关闭",
+                Icon = "languages",
+                Duration = 3,
+            })
+        end
+    end
+})
+
+Tabs.AutoTranslateTab:Dropdown({
+    Title = "翻译模式",
+    Values = {"仅翻译英文", "快速翻译"},
+    Value = "仅翻译英文",
+    Callback = function(State)
+        translationMode = State
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "翻译模式已切换为: " .. State,
+            Icon = "languages",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Slider({
+    Title = "翻译速度",
+    Desc = "设置翻译扫描的速度",
+    Value = { 
+        Min = 1,
+        Max = 10,
+        Default = 2
+    },
+    Callback = function(State)
+        translationSpeed = State
+        SCAN_INTERVAL = 2 / State
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "翻译速度已设置为: " .. State,
+            Icon = "zap",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Toggle({
+    Title = "翻译数字",
+    Value = false,
+    Callback = function(State)
+        translateNumbers = State
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = State and "已开启数字翻译" or "已关闭数字翻译",
+            Icon = "hash",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Toggle({
+    Title = "翻译符号",
+    Value = false,
+    Callback = function(State)
+        translateSymbols = State
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = State and "已开启符号翻译" or "已关闭符号翻译",
+            Icon = "asterisk",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Toggle({
+    Title = "翻译名称",
+    Value = false,
+    Callback = function(State)
+        translateNames = State
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = State and "已开启名称翻译" or "已关闭名称翻译",
+            Icon = "user",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Toggle({
+    Title = "翻译界面",
+    Value = true,
+    Callback = function(State)
+        translateUI = State
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = State and "已开启界面翻译" or "已关闭界面翻译",
+            Icon = "monitor",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Toggle({
+    Title = "翻译聊天",
+    Value = true,
+    Callback = function(State)
+        translateChat = State
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = State and "已开启聊天翻译" or "已关闭聊天翻译",
+            Icon = "message-circle",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Button({
+    Title = "立即翻译",
+    Callback = function()
+        local count = scanAndTranslate()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "立即翻译完成，共翻译 " .. count .. " 个文本",
+            Icon = "refresh-cw",
+            Duration = 3,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Button({
+    Title = "清空缓存",
+    Callback = function()
+        translatedCache = {}
+        translatedObjects = {}
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "翻译缓存已清空",
+            Icon = "trash-2",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoTranslateTab:Divider()
+
+Tabs.AutoTranslateTab:Paragraph({
+    Title = "使用说明",
+    Desc = "开启自动翻译后，系统会持续扫描并翻译游戏内的英文文本内容。",
+    Image = "info",
+    Color = "Blue",
+})
+
+-- ==================== 自动发言功能 ====================
+-- 自动发言全局变量
+_G.AUTO_CHAT_TEXT = "欢迎使用劳绿脚本"
+_G.AUTO_CHAT_ENABLED = false
+_G.AUTO_CHAT_INTERVAL = 1.5
+_G.AUTO_CHAT_MODE = "自定义"
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+
+-- 简化后的发言模式，只保留自定义、14字经、7字经
+local chatModes = {
+    ["自定义"] = function() return {_G.AUTO_CHAT_TEXT} end,
+    ["7字经"] = function() return {"来老弟", "你有啥实力", "你活着干啥呢", "臭底层", "快来打压你爹", "我在这等着呢", "快来打压我"} end,
+    ["14字经"] = function() return {"你有啥用", "你活着干啥呢", "赶紧跳了吧", "老弟家里几位在哪里", "来吧赶紧让我口吃", "你爹等着你呢", "你个窝囊废", "孩子快来呀", "怎么不敢和你爹对话了？", "你有什么用处", "你活着当技女吗？", "一句话", "来打压我", "哈哈哈笑死我了"} end
+}
+
+local function tryTextChatSend(msg)
+    local ok = false
+    pcall(function()
+        local ch = TextChatService.TextChannels:FindFirstChild("RBXGeneral") or
+                   TextChatService.TextChannels:FindFirstChild("RBXGeneralChannel")
+        if ch and ch.SendAsync then
+            ch:SendAsync(msg)
+            ok = true
+        end
+    end)
+    return ok
+end
+
+local function tryOldChatSend(msg)
+    local ok = false
+    pcall(function()
+        local ev = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+        local req = ev and ev:FindFirstChild("SayMessageRequest")
+        if req then
+            req:FireServer(msg, "All")
+            ok = true
+        end
+    end)
+    return ok
+end
+
+local function tryPlayerChat(msg)
+    local ok = false
+    pcall(function()
+        local pl = Players.LocalPlayer
+        if pl and pl.Chat then
+            pl:Chat(msg)
+            ok = true
+        end
+    end)
+    return ok
+end
+
+local function doSend(msg)
+    local sent = false
+    sent = tryTextChatSend(msg) or sent
+    if not sent then sent = tryOldChatSend(msg) or sent end
+    if not sent then sent = tryPlayerChat(msg) or sent end
+    return sent
+end
+
+spawn(function()
+    local messageIndex = 1
+    while true do
+        if _G.AUTO_CHAT_ENABLED and chatModes[_G.AUTO_CHAT_MODE] then
+            local messages = chatModes[_G.AUTO_CHAT_MODE]()
+            if messages and #messages > 0 then
+                local message = messages[messageIndex]
+                doSend(tostring(message))
+                messageIndex = (messageIndex % #messages) + 1
+            end
+        end
+        wait(tonumber(_G.AUTO_CHAT_INTERVAL) or 1.5)
+    end
+end)
+
+-- 自动发言界面
+Tabs.AutoChatTab:Paragraph({
+    Title = "自动发言功能",
+    Desc = "自动发送聊天消息，支持多种发言模式",
+    Image = "message-circle",
+    Color = "Green",
+})
+
+Tabs.AutoChatTab:Dropdown({
+    Title = "发言模式",
+    Values = {"自定义", "7字经", "14字经"},
+    Value = "自定义",
+    Callback = function(v)
+        _G.AUTO_CHAT_MODE = v
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "发言模式已切换为: " .. v,
+            Icon = "message-circle",
+            Duration = 3,
+        })
+    end
+})
+
+Tabs.AutoChatTab:Input({
+    Title = "自定义发送文字",
+    Value = _G.AUTO_CHAT_TEXT,
+    Callback = function(v)
+        _G.AUTO_CHAT_TEXT = tostring(v)
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "自定义发言文本已更新",
+            Icon = "edit",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoChatTab:Toggle({
+    Title = "开启自动发言",
+    Value = false,
+    Callback = function(v)
+        _G.AUTO_CHAT_ENABLED = v
+        if v then
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "自动发言功能已开启",
+                Icon = "message-circle",
+                Duration = 3,
+            })
+        else
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "自动发言功能已关闭",
+                Icon = "message-circle",
+                Duration = 3,
+            })
+        end
+    end
+})
+
+Tabs.AutoChatTab:Slider({
+    Title = "发言间隔",
+    Desc = "设置自动发言的时间间隔",
+    Value = { 
+        Min = 0.5,
+        Max = 4.5,
+        Default = 1.5
+    },
+    Callback = function(v)
+        _G.AUTO_CHAT_INTERVAL = v
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "发言间隔已设置为: " .. v .. "秒",
+            Icon = "clock",
+            Duration = 2,
+        })
+    end
+})
+
+Tabs.AutoChatTab:Divider()
+
+Tabs.AutoChatTab:Paragraph({
+    Title = "使用说明",
+    Desc = "选择发言模式后开启自动发言功能，系统会按照设定的间隔自动发送消息。",
+    Image = "info",
+    Color = "Blue",
+})
+
+-- 公告部分功能
+Tabs.AnnouncementTab:Paragraph({
+    Title = "劳绿脚本公告",
+    Desc = "欢迎使用劳绿脚本！这里有各种实用功能供您使用。",
+    Image = "bell",
+    Color = "Blue",
+})
+
+Tabs.AnnouncementTab:Button({
+    Title = "反挂机v2",
+    Desc = "点击加载反挂机脚本",
+    Callback = function()
+        loadstring(game:HttpGet("https://pastebin.com/raw/9fFu43FF"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "反挂机脚本已加载!",
+            Icon = "shield",
+            Duration = 3,
+        })
+    end
+})
+
+Tabs.AnnouncementTab:Paragraph({
+    Title = "测试脚本",
+    Desc = "当前版本为测试版本，如有问题请反馈。",
+    Image = "test-tube",
+    Color = "Orange",
+})
+
+-- 添加注入器信息到公告标签页
+Tabs.AnnouncementTab:Paragraph({
+    Title = "您的注入器：",
+    Desc = ""..identifyexecutor().."",
+    Image = "rbxassetid://129287693322764",
+    ImageSize = 42,
+    Thumbnail = "rbxassetid://94512740386917",
+    ThumbnailSize = 120,
+    Buttons = {
+        {
+            Title = "测试您注入器的UNC",
+            Variant = "Primary",
+            Callback = function() 
+                Window:Dialog({
+                    Title = "劳绿脚本",
+                    Content = "温馨提示：请勿点击多次，\n否则会造成游戏卡顿!",
+                    Icon = "bell",
+                    Buttons = {
+                        {
+                            Title = "确定",
+                            Variant = "Primary",
+                            Callback = function() 
+                                print("UNC测试已确认")
+                                WindUI:Notify({
+                                    Title = "劳绿脚本",
+                                    Content = "注入器UNC功能测试完成!",
+                                    Icon = "check",
+                                    Duration = 3
+                                })
+                            end,
+                        }
+                    }
+                })
+            end
+        }
+    }
+})
+
+-- 添加服务器名称信息到公告标签页
+Tabs.AnnouncementTab:Paragraph({
+    Title = "您所在的服务器名称：",
+    Desc = ""..getGameName().."",
+    Buttons = {
+        {
+            Title = "复制您所在的服务器名称",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function() 
+                local gameName = getGameName()
+                setclipboard(gameName)
+                
+                -- 播放音效
+                local Sound = Instance.new("Sound", game:GetService("SoundService"))
+                Sound.SoundId = "rbxassetid://2865227271"
+                Sound:Play()
+                
+                WindUI:Notify({
+                    Title = "劳绿脚本",
+                    Content = "已成功复制！",
+                    Icon = "bell",
+                    IconThemed = true,
+                    Duration = 5,
+                })
+                
+                -- 清理音效实例
+                game.Debris:AddItem(Sound, 5)
+            end
+        }
+    }
+})
+
+-- 添加账号注册时间信息到公告标签页
+Tabs.AnnouncementTab:Paragraph({
+    Title = "您的账号注册时间（天）：",
+    Desc = "" .. game:GetService("Players").LocalPlayer.AccountAge .. "",
+    Buttons = {
+        {
+            Title = "复制您的注册时间",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function()
+                setclipboard(game:GetService("Players").LocalPlayer.AccountAge)
+                
+                -- 播放音效
+                local Sound = Instance.new("Sound", game:GetService("SoundService"))
+                Sound.SoundId = "rbxassetid://2865227271"
+                Sound:Play()
+                
+                WindUI:Notify({
+                    Title = "劳绿脚本",
+                    Content = "已成功复制！",
+                    Icon = "bell",
+                    IconThemed = true,
+                    Duration = 5,
+                })
+                
+                -- 清理音效实例
+                game.Debris:AddItem(Sound, 5)
+            end
+        }
+    }
+})
+
+Tabs.AnnouncementTab:Divider()
+
+-- 通用功能部分
+Tabs.GeneralTab:Paragraph({
+    Title = "通用功能",
+    Desc = "这里包含各种实用的游戏功能",
+    Image = "zap",
+    Color = "Blue",
+})
+
+-- 修改穿墙功能为指定格式
+local Noclip = false
+local Stepped = nil
+
+Tabs.GeneralTab:Toggle({
+    Title = "穿墙",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            Noclip = true
+            Stepped = game.RunService.Stepped:Connect(function()
+                if Noclip == true then
+                    for a, b in pairs(game.Workspace:GetChildren()) do
+                        if b.Name == game.Players.LocalPlayer.Name then
+                            for i, v in pairs(game.Workspace[game.Players.LocalPlayer.Name]:GetChildren()) do
+                                if v:IsA("BasePart") then
+                                    v.CanCollide = false
+                                end
+                            end
+                        end
+                    end
+                else
+                    Stepped:Disconnect()
+                end
+            end)
+        else
+            Noclip = false
+        end
+        
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = Value and "穿墙功能已开启" or "穿墙功能已关闭",
+            Icon = Value and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+-- 添加爬墙功能按钮
+Tabs.GeneralTab:Button({
+    Title = "爬墙",
+    Callback = function()
+        loadstring(game:HttpGet("https://pastebin.com/raw/zXk4Rq2r"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "爬墙功能已加载!",
+            Icon = "trending-up",
+            Duration = 3,
+        })
+    end
+})
+
+-- 添加跳墙功能按钮
+Tabs.GeneralTab:Button({
+    Title = "跳墙",
+    Desc = "跳墙",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ScpGuest666/Random-Roblox-script/refs/heads/main/Roblox%20WallHop%20V4%20script"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "跳墙功能已加载!",
+            Icon = "activity",
+            Duration = 3,
+        })
+    end
+})
+
+-- 添加音乐功能段落
+Tabs.GeneralTab:Paragraph({
+    Title = "这才是真正的音乐。",
+    Image = "settings",
+    ImageSize = 20,
+    Color = "White"
+})
+
+-- 添加哈基米山歌按钮
+Tabs.GeneralTab:Button({
+    Title = "哈基米山歌",
+    Desc = "哈基米呦南北绿豆",
+    Callback = function()
+        local sound1 = Instance.new("Sound")
+        sound1.SoundId = "rbxassetid://71090232224338"
+        sound1.Volume = 10
+        sound1.Looped = false
+        sound1.Parent = workspace
+        sound1:Play()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "正在播放哈基米山歌!",
+            Icon = "music",
+            Duration = 3,
+        })
+    end
+})
+
+-- 添加本地音乐播放器按钮
+Tabs.GeneralTab:Button({
+    Title = "本地音乐播放器",
+    Desc = "可以自定义音乐教程看我视频",
+    Callback = function()
+        loadstring(game:HttpGet('https://raw.githubusercontent.com/GhostPlayer352/Test4/refs/heads/main/ScriptAuthorization%20Source'))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "本地音乐播放器已加载!",
+            Icon = "headphones",
+            Duration = 3,
+        })
+    end
+})
+
+-- 添加即时互动功能
+local CooldownProximity = nil
+Tabs.GeneralTab:Toggle({
+    Title = "即时互动",
+    Icon = "check",
+    Value = false,
+    Callback = function(Value) 
+        _G.NoCooldownProximity = Value
+        if _G.NoCooldownProximity == true then
+            -- 移除所有现有ProximityPrompt的等待时间
+            for i, v in pairs(workspace:GetDescendants()) do
+                if v.ClassName == "ProximityPrompt" then
+                    v.HoldDuration = 0
+                end
+            end
+            -- 监听新添加的ProximityPrompt
+            CooldownProximity = workspace.DescendantAdded:Connect(function(Cooldown)
+                if _G.NoCooldownProximity == true then
+                    if Cooldown:IsA("ProximityPrompt") then
+                        Cooldown.HoldDuration = 0
+                    end
+                end
+            end)
+        else
+            -- 关闭功能时断开连接
+            if CooldownProximity then
+                CooldownProximity:Disconnect()
+                CooldownProximity = nil
+            end
+        end
+
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = Value and "已开启即时互动" or "已关闭即时互动",
+            Icon = Value and "check" or "x",
+            IconThemed = true,
+            Duration = 5,
+        })
+    end
+})
+
+-- 添加Vape V4汉化版脚本按钮
+Tabs.GeneralTab:Button({
+    Title = "Vape V4 汉化版",
+    Desc = VapeV4Loaded and "Vape V4汉化版已加载" or "加载Vape V4汉化版脚本",
+    Callback = function()
+        if not VapeV4Loaded then
+            local success, err = pcall(function()
+                -- 加载Vape V4汉化版
+                loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/ugik/refs/heads/main/%E6%B1%89%E5%8C%96vapev4.txt"))()
+            end)
+            
+            if success then
+                VapeV4Loaded = true
+                WindUI:Notify({
+                    Title = "劳绿脚本",
+                    Content = "Vape V4汉化版脚本已成功加载!",
+                    Icon = "user",
+                    Duration = 5,
+                })
+            else
+                WindUI:Notify({
+                    Title = "劳绿脚本",
+                    Content = "Vape V4汉化版脚本加载失败: " .. tostring(err),
+                    Icon = "x-circle",
+                    Duration = 5,
+                })
+                warn("Vape V4汉化版脚本加载错误: " .. tostring(err))
+            end
+        else
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "Vape V4汉化版脚本已经在运行中!",
+                Icon = "check-circle",
+                Duration = 3,
+            })
+        end
+    end
+})
+
+-- 添加无限收益按钮
+Tabs.GeneralTab:Button({
+    Title = "无限收益",
+    Desc = "copyid 输入别人名字获得id可搭配换皮肤使用",
+    Callback = function()
+        loadstring(game:HttpGet(('https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source'),true))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "无限收益脚本已加载! 使用命令进行操作。",
+            Icon = "dollar-sign",
+            Duration = 5,
+        })
+    end
+})
+
+-- 添加阿尔宙斯自瞄按钮
+Tabs.GeneralTab:Button({
+    Title = "阿尔宙斯自瞄",
+    Desc = "加载阿尔宙斯自瞄功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/AZYsGithub/chillz-workshop/main/Arceus%20Aimbot.lua"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "阿尔宙斯自瞄功能已加载!",
+            Icon = "crosshair",
+            Duration = 5,
+        })
+    end
+})
+
+-- 添加无头加kor按钮
+Tabs.GeneralTab:Button({
+    Title = "无头加kor",
+    Desc = "加载无头和korblox效果",
+    Callback = function()
+        loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-Permanent-Headless-And-korblox-Script-4140"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "无头和korblox效果已加载!",
+            Icon = "user-x",
+            Duration = 5,
+        })
+    end
+})
+
+-- 添加Silent Aim按钮
+Tabs.GeneralTab:Button({
+    Title = "Silent Aim",
+    Desc = "加载Silent Aim自瞄功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://atlasteam.live/silentaim"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "Silent Aim功能已加载!",
+            Icon = "crosshair",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.GeneralTab:Button({
+    Title = "飞行功能",
+    Desc = "点击启用飞行功能",
+    Callback = function()
+        loadstring(game:HttpGet("https://pastebin.com/raw/u8rthPGW"))()
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "飞行脚本已加载! 按指定键位使用飞行功能。",
+            Icon = "feather",
+            Duration = 5,
+        })
+    end
+})
+
+Tabs.GeneralTab:Divider()
+
+-- 可自由开启关闭的无限跳功能
+local InfiniteJumpEnabled = false
+local InfiniteJumpConnection
+
+Tabs.GeneralTab:Toggle({
+    Title = "无限跳",
+    Desc = "启用无限跳跃功能",
+    Value = false,
+    Callback = function(state) 
+        InfiniteJumpEnabled = state
+        if state then
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "无限跳跃功能已开启!",
+                Icon = "check",
+                Duration = 2
+            })
+            
+            -- 创建无限跳功能
+            InfiniteJumpConnection = game:GetService("UserInputService").JumpRequest:Connect(function()
+                if InfiniteJumpEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                    LocalPlayer.Character.Humanoid:ChangeState("Jumping")
+                end
+            end)
+        else
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "无限跳跃功能已关闭!",
+                Icon = "x",
+                Duration = 2
+            })
+            -- 断开连接
+            if InfiniteJumpConnection then
+                InfiniteJumpConnection:Disconnect()
+                InfiniteJumpConnection = nil
+            end
+        end
+    end
+})
+
+-- 可自由开启关闭的移动速度功能
+local SpeedWalkEnabled = false
+local WalkSpeedValue = 50
+
+Tabs.GeneralTab:Toggle({
+    Title = "开启速度",
+    Value = false,
+    Callback = function(state) 
+        SpeedWalkEnabled = state
+        if state then
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "已开启速度",
+                Icon = "check",
+                Duration = 2
+            })
+            
+            -- 创建速度循环
+            local speedLoop
+            speedLoop = game:GetService("RunService").Heartbeat:Connect(function()
+                if SpeedWalkEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                    LocalPlayer.Character.Humanoid.WalkSpeed = WalkSpeedValue
+                elseif not SpeedWalkEnabled and speedLoop then
+                    speedLoop:Disconnect()
+                    -- 恢复默认速度
+                    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                        LocalPlayer.Character.Humanoid.WalkSpeed = 16
+                    end
+                end
+            end)
+        else
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "已关闭速度",
+                Icon = "x",
+                Duration = 2
+            })
+            -- 恢复默认速度
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                LocalPlayer.Character.Humanoid.WalkSpeed = 16
+            end
+        end
+    end
+})
+
+-- 速度调节滑块
+Tabs.GeneralTab:Slider({
+    Title = "速度调节",
+    Desc = "WalkSpeed",
+    Value = { Min = 16, Max = 200, Default = 50 },
+    Callback = function(value)
+        WalkSpeedValue = value
+        if SpeedWalkEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.WalkSpeed = value
+        end
+    end
+})
+
+-- 可自由开启关闭的跳跃功能
+local JumpEnabled = false
+local JumpPowerValue = 50
+
+Tabs.GeneralTab:Toggle({
+    Title = "开启跳跃增强",
+    Value = false,
+    Callback = function(state) 
+        JumpEnabled = state
+        if state then
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "已开启跳跃增强",
+                Icon = "check",
+                Duration = 2
+            })
+            
+            -- 创建跳跃循环
+            local jumpLoop
+            jumpLoop = game:GetService("RunService").Heartbeat:Connect(function()
+                if JumpEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                    LocalPlayer.Character.Humanoid.JumpPower = JumpPowerValue
+                elseif not JumpEnabled and jumpLoop then
+                    jumpLoop:Disconnect()
+                    -- 恢复默认跳跃力量
+                    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                        LocalPlayer.Character.Humanoid.JumpPower = 50
+                    end
+                end
+            end)
+        else
+            WindUI:Notify({
+                Title = "劳绿脚本",
+                Content = "已关闭跳跃增强",
+                Icon = "x",
+                Duration = 2
+            })
+            -- 恢复默认跳跃力量
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                LocalPlayer.Character.Humanoid.JumpPower = 50
+            end
+        end
+    end
+})
+
+-- 跳跃力量调节滑块
+Tabs.GeneralTab:Slider({
+    Title = "跳跃力量调节",
+    Desc = "JumpPower",
+    Value = { Min = 0, Max = 1000, Default = 50 },
+    Callback = function(value)
+        JumpPowerValue = value
+        if JumpEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.JumpPower = value
+        end
+    end
+})
+
+Tabs.GeneralTab:Divider()
+
+-- ==================== 外观设置部分 ====================
+Tabs.AppearanceTab:Paragraph({
+    Title = "自定义界面",
+    Desc = "个性化您的体验",
+    Image = "palette",
+    ImageSize = 20,
+    Color = "White"
+})
+
+-- 获取所有可用主题
+local themes = {}
+for themeName, _ in pairs(WindUI:GetThemes()) do
+    table.insert(themes, themeName)
+end
+table.sort(themes)
+
+-- 主题选择下拉菜单
+local themeDropdown = Tabs.AppearanceTab:Dropdown({
+    Title = "主题选择",
+    Values = themes,
+    Value = "Dark",
+    Callback = function(theme)
+        WindUI:SetTheme(theme)
+        WindUI:Notify({
+            Title = "劳绿脚本",
+            Content = "当前主题: "..theme,
+            Icon = "palette",
+            Duration = 2
+        })
+    end
+})
+
+-- 透明度调节滑块
+local transparencySlider = Tabs.AppearanceTab:Slider({
+    Title = "透明度",
+    Value = { 
+        Min = 0,
+        Max = 1,
+        Default = 0.2,
+    },
+    Step = 0.1,
+    Callback = function(value)
+        Window:ToggleTransparency(tonumber(value) > 0)
+        WindUI.TransparencyValue = tonumber(value)
+    end
+})
+
+-- 黑色主题切换
+Tabs.AppearanceTab:Toggle({
+    Title = "启用黑色主题",
+    Desc = "使用黑色调主题方案",
+    Value = true,
+    Callback = function(state)
+        WindUI:SetTheme(state and "Dark" or "Light")
+        themeDropdown:Select(state and "Dark" or "Light")
+    end
+})
+
+-- 创建新主题按钮
+Tabs.AppearanceTab:Button({
+    Title = "创建新主题",
+    Icon = "plus",
+    Callback = function()
+        Window:Dialog({
+            Title = "劳绿脚本",
+            Content = "此功能很快就会推出",
+            Buttons = {
+                {
+                    Title = "确认",
+                    Variant = "Primary"
+                }
+            }
+        })
+    end
+})
+
+Tabs.AppearanceTab:Divider()
+
+-- ==================== 配置管理部分 ====================
+Tabs.ConfigTab:Paragraph({
+    Title = "配置管理",
+    Desc = "保存你的设置",
+    Image = "save",
+    ImageSize = 20,
+    Color = "White"
+})
+
+-- 配置管理变量
+local configName = "default"
+local configFile = nil
+local MyPlayerData = {
+    name = "Player1",
+    level = 1,
+    inventory = { "sword", "shield", "potion" }
+}
+
+-- 配置名称输入
+Tabs.ConfigTab:Input({
+    Title = "配置名称",
+    Value = configName,
+    Callback = function(value)
+        configName = value
+    end
+})
+
+-- 初始化配置管理器
+local ConfigManager = Window.ConfigManager
+if ConfigManager then
+    ConfigManager:Init(Window)
+    
+    -- 保存配置按钮
+    Tabs.ConfigTab:Button({
+        Title = "保存配置",
+        Icon = "save",
+        Variant = "Primary",
+        Callback = function()
+            configFile = ConfigManager:CreateConfig(configName)
+            
+            -- 注册所有需要保存的设置
+            configFile:Register("speedWalkEnabled", SpeedWalkEnabled)
+            configFile:Register("walkSpeedValue", WalkSpeedValue)
+            configFile:Register("jumpEnabled", JumpEnabled)
+            configFile:Register("jumpPowerValue", JumpPowerValue)
+            configFile:Register("infiniteJumpEnabled", InfiniteJumpEnabled)
+            configFile:Register("noCooldownProximity", _G.NoCooldownProximity or false)
+            configFile:Register("noclipEnabled", Noclip or false)
+            configFile:Register("currentTheme", WindUI:GetCurrentTheme())
+            configFile:Register("transparencyValue", transparencySlider:GetValue())
+            -- 添加自动发言配置
+            configFile:Register("autoChatEnabled", _G.AUTO_CHAT_ENABLED)
+            configFile:Register("autoChatMode", _G.AUTO_CHAT_MODE)
+            configFile:Register("autoChatText", _G.AUTO_CHAT_TEXT)
+            configFile:Register("autoChatInterval", _G.AUTO_CHAT_INTERVAL)
+            -- 添加自动翻译配置
+            configFile:Register("translationEnabled", isTranslationEnabled)
+            configFile:Register("translationMode", translationMode)
+            configFile:Register("translationSpeed", translationSpeed)
+            configFile:Register("translateNumbers", translateNumbers)
+            configFile:Register("translateSymbols", translateSymbols)
+            configFile:Register("translateNames", translateNames)
+            configFile:Register("translateUI", translateUI)
+            configFile:Register("translateChat", translateChat)
+            -- 添加人物美化配置
+            configFile:Register("rainbowCharacterEnabled", rainbowCharacterEnabled)
+            
+            configFile:Set("playerData", MyPlayerData)
+            configFile:Set("lastSave", os.date("%Y-%m-%d %H:%M:%S"))
+            
+            if configFile:Save() then
+                WindUI:Notify({ 
+                    Title = "劳绿脚本", 
+                    Content = "保存为："..configName,
+                    Icon = "check",
+                    Duration = 3
+                })
+            else
+                WindUI:Notify({ 
+                    Title = "劳绿脚本", 
+                    Content = "保存失败",
+                    Icon = "x",
+                    Duration = 3
+                })
+            end
+        end
+    })
+
+    -- 加载配置按钮
+    Tabs.ConfigTab:Button({
+        Title = "加载配置",
+        Icon = "folder",
+        Callback = function()
+            configFile = ConfigManager:CreateConfig(configName)
+            local loadedData = configFile:Load()
+            
+            if loadedData then
+                if loadedData.playerData then
+                    MyPlayerData = loadedData.playerData
+                end
+                
+                -- 应用加载的设置
+                if loadedData.speedWalkEnabled ~= nil then
+                    SpeedWalkEnabled = loadedData.speedWalkEnabled
+                end
+                if loadedData.walkSpeedValue ~= nil then
+                    WalkSpeedValue = loadedData.walkSpeedValue
+                end
+                if loadedData.jumpEnabled ~= nil then
+                    JumpEnabled = loadedData.jumpEnabled
+                end
+                if loadedData.jumpPowerValue ~= nil then
+                    JumpPowerValue = loadedData.jumpPowerValue
+                end
+                if loadedData.infiniteJumpEnabled ~= nil then
+                    InfiniteJumpEnabled = loadedData.infiniteJumpEnabled
+                end
+                if loadedData.noCooldownProximity ~= nil then
+                    _G.NoCooldownProximity = loadedData.noCooldownProximity
+                    -- 重新应用即时互动设置
+                    if _G.NoCooldownProximity then
+                        for i, v in pairs(workspace:GetDescendants()) do
+                            if v.ClassName == "ProximityPrompt" then
+                                v.HoldDuration = 0
+                            end
+                        end
+                    end
+                end
+                if loadedData.noclipEnabled ~= nil then
+                    Noclip = loadedData.noclipEnabled
+                    -- 重新应用穿墙设置
+                    if Noclip then
+                        if Stepped then
+                            Stepped:Disconnect()
+                        end
+                        Stepped = game.RunService.Stepped:Connect(function()
+                            if Noclip == true then
+                                for a, b in pairs(game.Workspace:GetChildren()) do
+                                    if b.Name == game.Players.LocalPlayer.Name then
+                                        for i, v in pairs(game.Workspace[game.Players.LocalPlayer.Name]:GetChildren()) do
+                                            if v:IsA("BasePart") then
+                                                v.CanCollide = false
+                                            end
+                                        end
+                                    end
+                                end
+                            else
+                                Stepped:Disconnect()
+                            end
+                        end)
+                    elseif Stepped then
+                        Stepped:Disconnect()
+                        Stepped = nil
+                    end
+                end
+                if loadedData.currentTheme ~= nil then
+                    WindUI:SetTheme(loadedData.currentTheme)
+                    themeDropdown:Select(loadedData.currentTheme)
+                end
+                if loadedData.transparencyValue ~= nil then
+                    transparencySlider:SetValue(loadedData.transparencyValue)
+                end
+                -- 加载自动发言配置
+                if loadedData.autoChatEnabled ~= nil then
+                    _G.AUTO_CHAT_ENABLED = loadedData.autoChatEnabled
+                end
+                if loadedData.autoChatMode ~= nil then
+                    _G.AUTO_CHAT_MODE = loadedData.autoChatMode
+                end
+                if loadedData.autoChatText ~= nil then
+                    _G.AUTO_CHAT_TEXT = loadedData.autoChatText
+                end
+                if loadedData.autoChatInterval ~= nil then
+                    _G.AUTO_CHAT_INTERVAL = loadedData.autoChatInterval
+                end
+                -- 加载自动翻译配置
+                if loadedData.translationEnabled ~= nil then
+                    isTranslationEnabled = loadedData.translationEnabled
+                end
+                if loadedData.translationMode ~= nil then
+                    translationMode = loadedData.translationMode
+                end
+                if loadedData.translationSpeed ~= nil then
+                    translationSpeed = loadedData.translationSpeed
+                end
+                if loadedData.translateNumbers ~= nil then
+                    translateNumbers = loadedData.translateNumbers
+                end
+                if loadedData.translateSymbols ~= nil then
+                    translateSymbols = loadedData.translateSymbols
+                end
+                if loadedData.translateNames ~= nil then
+                    translateNames = loadedData.translateNames
+                end
+                if loadedData.translateUI ~= nil then
+                    translateUI = loadedData.translateUI
+                end
+                if loadedData.translateChat ~= nil then
+                    translateChat = loadedData.translateChat
+                end
+                -- 加载人物美化配置
+                if loadedData.rainbowCharacterEnabled ~= nil then
+                    rainbowCharacterEnabled = loadedData.rainbowCharacterEnabled
+                    -- 重新应用彩虹角色设置
+                    if rainbowCharacterEnabled then
+                        if rainbowCharacterConnection then
+                            rainbowCharacterConnection:Disconnect()
+                        end
+                        rainbowCharacterConnection = RunService.RenderStepped:Connect(function()
+                            local char = Players.LocalPlayer.Character
+                            if not char then return end
+                            
+                            local hue = (tick() % 5) / 5
+                            local rainbowColor = Color3.fromHSV(hue, 1, 1)
+                            
+                            for _, part in pairs(char:GetChildren()) do
+                                if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                                    part.Color = rainbowColor
+                                    
+                                    local glow = part:FindFirstChild("RainbowGlow") or Instance.new("SurfaceAppearance")
+                                    glow.Name = "RainbowGlow"
+                                    glow.ColorMap = "rbxassetid://9018903989" 
+                                    glow.Parent = part
+                                end
+                            end
+                        end)
+                    elseif rainbowCharacterConnection then
+                        rainbowCharacterConnection:Disconnect()
+                        rainbowCharacterConnection = nil
+                    end
+                end
+                
+                local lastSave = loadedData.lastSave or "Unknown"
+                WindUI:Notify({ 
+                    Title = "劳绿脚本", 
+                    Content = "正在加载："..configName.."\n上次保存："..lastSave,
+                    Icon = "refresh-cw",
+                    Duration = 5
+                })
+                
+                -- 显示加载的玩家数据
+                Tabs.ConfigTab:Paragraph({
+                    Title = "玩家数据",
+                    Desc = string.format("名字: %s\n等级: %d\n库存: %s", 
+                        MyPlayerData.name, 
+                        MyPlayerData.level, 
+                        table.concat(MyPlayerData.inventory, ", "))
+                })
+            else
+                WindUI:Notify({ 
+                    Title = "劳绿脚本", 
+                    Content = "加载失败",
+                    Icon = "x",
+                    Duration = 3
+                })
+            end
+        end
+    })
+    
+    -- 重置配置按钮
+    Tabs.ConfigTab:Button({
+        Title = "重置配置",
+        Icon = "refresh-cw",
+        Variant = "Destructive",
+        Callback = function()
+            Window:Dialog({
+                Title = "劳绿脚本",
+                Content = "确定要重置所有配置吗？这将恢复默认设置。",
+                Buttons = {
+                    {
+                        Title = "取消",
+                        Variant = "Secondary"
+                    },
+                    {
+                        Title = "确认重置",
+                        Variant = "Destructive",
+                        Callback = function()
+                            if configFile then
+                                configFile:Reset()
+                                WindUI:Notify({
+                                    Title = "劳绿脚本",
+                                    Content = "所有配置已重置为默认值",
+                                    Icon = "refresh-cw",
+                                    Duration = 3
+                                })
+                            end
+                        end
+                    }
+                }
+            })
+        end
+    })
+else
+    Tabs.ConfigTab:Paragraph({
+        Title = "配置管理不可用",
+        Desc = "此功能需要配置管理",
+        Image = "alert-triangle",
+        ImageSize = 20,
+        Color = "White"
+    })
+end
+
+Tabs.ConfigTab:Divider()
+
+-- 脚本信息
+Tabs.ConfigTab:Paragraph({
+    Title = "脚本信息",
+    Desc = "劳绿脚本 - 专为Roblox游戏设计\n版本: v1.0.0",
+    Image = "code",
+    Color = "Purple",
+})
+
+Tabs.ConfigTab:Paragraph({
+    Title = "加载时间",
+    Desc = "脚本加载时间: " .. string.format("%.2f", tick() - Start) .. "秒",
+    Image = "clock",
+    Color = "Blue",
+})
+
+-- 窗口关闭回调
+Window:OnClose(function()
+    print("劳绿脚本界面已关闭。")
+    -- 断开无限跳连接
+    if InfiniteJumpConnection then
+        InfiniteJumpConnection:Disconnect()
+    end
+    -- 断开即时互动连接
+    if CooldownProximity then
+        CooldownProximity:Disconnect()
+        CooldownProximity = nil
+    end
+    -- 断开自动翻译连接
+    if translationConnection then
+        translationConnection:Disconnect()
+        translationConnection = nil
+    end
+    -- 断开穿墙连接
+    if Stepped then
+        Stepped:Disconnect()
+        Stepped = nil
+    end
+    -- 断开彩虹角色连接
+    if rainbowCharacterConnection then
+        rainbowCharacterConnection:Disconnect()
+        rainbowCharacterConnection = nil
+    end
+    WindUI:Notify({
+        Title = "劳绿脚本",
+        Content = "劳绿脚本界面已关闭，感谢使用!",
+        Icon = "power",
+        Duration = 3,
+    })
+end)
+
+-- 最后显示加载完成通知
+WindUI:Notify({
+    Title = "劳绿脚本加载完成",
+    Content = "加载时间: " .. string.format("%.2f", tick() - Start) .. "秒\n所有功能已就绪!\n当前用户: " .. LocalPlayer.Name,
+    Icon = "check-circle",
+    Duration = 5,
+})
